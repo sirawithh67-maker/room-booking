@@ -14,11 +14,19 @@ $hasRoom = $entity === 'rooms' || count($rooms) > 0;
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title><?= escape($title) ?> · ระบบจองห้อง</title>
     <link rel="stylesheet" href="/styles.css">
+    <script src="/list-search.js" defer></script>
 </head>
 <body>
 <header class="site-header">
     <div class="wrap header-inner">
-        <a class="brand" href="/">ระบบจองห้อง <span>DIT312</span></a>
+        <a class="brand" href="/">
+            <span class="brand-mark" aria-hidden="true">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7">
+                    <rect x="4" y="6" width="16" height="14" rx="2"/><path d="M4 11h16M8 4v4m8-4v4m-8 7h3m2 0h3"/>
+                </svg>
+            </span>
+            ระบบจองห้อง
+        </a>
         <nav aria-label="เมนูหลัก">
             <a href="<?= escape(pageUrl('rooms')) ?>" <?= $entity === 'rooms' ? 'aria-current="page"' : '' ?>>ห้อง</a>
             <a href="<?= escape(pageUrl('bookings')) ?>" <?= $entity === 'bookings' ? 'aria-current="page"' : '' ?>>รายการจอง</a>
@@ -31,8 +39,13 @@ $hasRoom = $entity === 'rooms' || count($rooms) > 0;
         <a class="back-link" href="<?= escape(pageUrl($entity)) ?>">← <?= escape($config['plural']) ?></a>
     <?php endif ?>
 
-    <div class="page-heading">
-        <h1><?= escape($title) ?></h1>
+    <div class="page-heading<?= $action === 'list' ? ' page-heading--list' : '' ?>">
+        <div>
+            <?php if ($action === 'list'): ?>
+                <p class="course">DIT312 · 6701060</p>
+            <?php endif ?>
+            <h1><?= escape($title) ?></h1>
+        </div>
         <?php if ($action === 'list'): ?>
             <a class="button primary" href="<?= escape(pageUrl($entity, 'add')) ?>">+ เพิ่ม<?= escape($config['title']) ?></a>
         <?php endif ?>
@@ -43,11 +56,37 @@ $hasRoom = $entity === 'rooms' || count($rooms) > 0;
     <?php endif ?>
 
     <?php if ($action === 'list'): ?>
-        <div class="panel table-scroll">
+        <?php
+        $isRooms = $entity === 'rooms';
+        $secondaryTotal = $isRooms
+            ? array_sum(array_column($rows, 'capacity'))
+            : count(array_unique(array_column($rows, 'room_id')));
+        ?>
+        <dl class="list-summary">
+            <div>
+                <dt><?= $isRooms ? 'ห้องทั้งหมด' : 'รายการจองทั้งหมด' ?></dt>
+                <dd><?= number_format(count($rows)) ?></dd>
+            </div>
+            <div>
+                <dt><?= $isRooms ? 'ที่นั่งรวมทุกห้อง' : 'ห้องที่มีรายการจอง' ?></dt>
+                <dd><?= number_format($secondaryTotal) ?></dd>
+            </div>
+        </dl>
+        <section class="panel" aria-labelledby="list-title">
+            <div class="list-toolbar">
+                <h2 id="list-title"><?= $isRooms ? 'รายละเอียดห้อง' : 'รายละเอียดการจอง' ?></h2>
+                <?php if ($rows): ?>
+                    <label class="visually-hidden" for="list-search">ค้นหาข้อมูลในตาราง</label>
+                    <input type="search" id="list-search" maxlength="150" autocomplete="off"
+                           placeholder="<?= $isRooms ? 'ค้นหาชื่อห้องหรือสถานที่' : 'ค้นหาห้อง ผู้จอง หรือวัตถุประสงค์' ?>">
+                    <p class="visually-hidden" id="filter-announcement" role="status"></p>
+                <?php endif ?>
+            </div>
             <?php if (!$rows): ?>
                 <p class="empty">ยังไม่มีข้อมูล</p>
             <?php else: ?>
-                <table aria-label="<?= escape($title) ?>">
+                <div class="table-scroll" tabindex="0" aria-label="<?= escape($title) ?>">
+                <table id="record-table">
                     <thead>
                     <tr>
                         <?php foreach ($fields as [$label]): ?>
@@ -77,8 +116,10 @@ $hasRoom = $entity === 'rooms' || count($rooms) > 0;
                     <?php endforeach ?>
                     </tbody>
                 </table>
+                </div>
+                <p id="no-search-results" class="empty" hidden>ไม่พบรายการที่ตรงกับคำค้น</p>
             <?php endif ?>
-        </div>
+        </section>
     <?php elseif ($action === 'delete'): ?>
         <section class="panel form-panel">
             <p>ยืนยันการลบ <strong><?= escape($record['name'] ?? $record['purpose']) ?></strong> หรือไม่</p>

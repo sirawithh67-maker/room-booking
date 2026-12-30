@@ -68,3 +68,24 @@ git check-ignore .env
 ```
 
 หลังตรวจโค้ดแล้ว ให้สร้าง commit และเลือก **Public** หรือ **Private** ตอนสร้าง repository ชื่อ `room-booking-6701060` บน GitHub จากนั้นจึงเพิ่ม remote และ push ตามคำสั่งที่ GitHub แสดง
+
+
+## Jenkins CI/CD บน Ubuntu VM
+
+ใช้ Jenkins Pipeline บน Ubuntu VM เครื่องเดียวกับที่รัน Docker Compose ติดตั้ง Java ตามรุ่นที่ Jenkins LTS รองรับ และติดตั้งปลั๊กอิน Pipeline, Git, Credentials Binding และ Timestamper ให้บัญชีบริการ Jenkins ใช้ Docker Engine และ Docker Compose v2 ได้
+
+1. สร้างไฟล์ค่าฐานข้อมูลจาก `.env.example` และเพิ่มใน Jenkins Credentials แบบ **Secret File** ด้วย ID `room-booking-compose-env` เก็บไฟล์ค่าจริงไว้นอก Git
+2. สร้างงานประเภท **Pipeline** ใน Jenkins เลือก **Pipeline script from SCM**, **Git**, repository นี้, branch `*/main` และ Script Path `Jenkinsfile`
+3. กด **Build Now** ครั้งแรกเพื่อ deploy เวอร์ชันก่อนแก้และลงทะเบียนตัวตรวจการเปลี่ยนแปลง หลังจากนั้น Jenkins ตรวจ `main` ทุกหนึ่งนาที และเริ่ม build เองเมื่อพบ commit ใหม่
+4. เปิดเว็บบน VM ที่ `http://127.0.0.1:8083/` แสดงหน้าเดิมก่อนแก้ แล้วเปลี่ยนหัวเรื่องของหน้ารายการห้องใน `src/app.php` จากนั้น staging, commit และ push
+5. เปิด Jenkins ให้เห็น Build Cause จาก SCM และผลของขั้น Checkout, Build and check, Deploy to Ubuntu VM และ Verify application
+6. เข้าโฟลเดอร์โปรเจกต์บน Ubuntu แล้วตรวจคอนเทนเนอร์ของ Pipeline ด้วยคำสั่งด้านล่าง โดยเตรียมไฟล์ `.env` ในเครื่องสำหรับให้ Compose อ่านค่า เปิดเว็บและรีเฟรชเพื่อตรวจข้อความใหม่
+
+```bash
+cd ~/Projects/room-booking-6701060
+sudo docker compose -p room-booking-ci-6701060 \
+  -f compose.yaml -f compose.ci.yaml \
+  --env-file .env ps
+```
+
+Pipeline ใช้ชื่อโปรเจกต์ Compose `room-booking-ci-6701060` คงที่ จึงใช้ Named Volume เดิมทุก build พอร์ต 8083 และ 8889 ต้องว่างก่อน deploy ครั้งแรก ให้หยุด Compose ของระบบจองห้องที่รันด้วยมือถ้าใช้พอร์ตเดียวกันอยู่
